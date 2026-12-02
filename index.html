@@ -7,7 +7,7 @@
     <title>PuffZone 64 — Boutique Officielle &amp; Click &amp; Collect</title>
     <style>
         /* ==========================================================================
-           1. VARIABLES & RESET CSS 100% AUTONOME (ZÉRO DÉPENDANCE EXTERNE)
+           1. VARIABLES & RESET CSS 100% AUTONOME (THÈME SOMBRE MODERNE)
            ========================================================================== */
         :root {
             --bg-main: #0b1120;
@@ -74,7 +74,7 @@
         }
 
         /* ==========================================================================
-           2. EN-TÊTE FIXE & LOGO SÉCURISÉ
+           2. EN-TÊTE FIXE & INDICATEUR SYNCHRONISATION CLOUD
            ========================================================================== */
         .site-header {
             position: sticky;
@@ -138,23 +138,32 @@
             display: flex;
             align-items: center;
             gap: 6px;
+            flex-wrap: wrap;
         }
 
-        .save-badge {
-            display: none;
+        .sync-badge {
+            display: inline-flex;
             align-items: center;
             gap: 4px;
             font-size: 0.68rem;
             font-weight: 700;
-            padding: 2px 7px;
+            padding: 2px 8px;
             border-radius: 999px;
             background: rgba(16, 185, 129, 0.15);
             color: #34d399;
             border: 1px solid rgba(16, 185, 129, 0.35);
         }
 
-        .save-badge.visible {
-            display: inline-flex;
+        .sync-badge.syncing {
+            background: rgba(56, 189, 248, 0.15);
+            color: #38bdf8;
+            border-color: rgba(56, 189, 248, 0.35);
+        }
+
+        .sync-badge.offline {
+            background: rgba(245, 158, 11, 0.15);
+            color: #fbbf24;
+            border-color: rgba(245, 158, 11, 0.35);
         }
 
         .header-actions {
@@ -480,7 +489,7 @@
         }
 
         .modal-card.modal-wide {
-            max-width: 880px;
+            max-width: 900px;
         }
 
         .modal-header {
@@ -794,7 +803,7 @@
 <body>
 
     <!-- ======================================================================
-         EN-TÊTE PRINCIPAL (LOGO DIMENSIONS FIXÉES + NAVIGATION SÉCURISÉE)
+         EN-TÊTE PRINCIPAL (LOGO 32x36px + INDICATEUR CLOUD + NAVIGATION)
          ====================================================================== -->
     <header class="site-header">
         <div class="header-inner">
@@ -822,7 +831,7 @@
                     <div class="brand-title">PuffZone <span>64</span></div>
                     <div class="brand-sub">
                         Click &amp; Collect
-                        <span id="save-status-badge" class="save-badge">Sauvegardé ✓</span>
+                        <span id="sync-status-badge" class="sync-badge syncing">Connexion Cloud...</span>
                     </div>
                 </div>
             </div>
@@ -1006,7 +1015,7 @@
             <div class="modal-header">
                 <div>
                     <h2 class="modal-title">🛡️ Espace Administrateur — eneko640@outlook.fr</h2>
-                    <div style="font-size:0.75rem;color:#94a3b8;">Accès sécurisé • Sauvegarde permanente active</div>
+                    <div style="font-size:0.75rem;color:#34d399;">Base Cloud Partagée en Temps Réel • Visible par tous les utilisateurs</div>
                 </div>
                 <button type="button" class="btn-close" onclick="closeModal('admin-modal')">✕</button>
             </div>
@@ -1029,7 +1038,7 @@
             <!-- ONGLET 1 : BOÎTE DE RÉCEPTION -->
             <div id="admin-panel-inbox">
                 <div class="info-alert">
-                    Chaque création de compte client génère un code secret à 6 chiffres et l'affiche ici avec l'email auquel vous devez l'envoyer.
+                    Chaque création de compte client génère un code secret à 6 chiffres et l'affiche ici en direct avec l'email auquel vous devez l'envoyer.
                 </div>
                 <div id="admin-inbox-list"></div>
             </div>
@@ -1062,7 +1071,7 @@
                         <input type="url" id="new-prod-url" class="input-field" placeholder="https://...">
                     </div>
                     <div style="grid-column: 1 / -1;">
-                        <button type="submit" class="btn-submit" style="margin-top:0;">+ Ajouter cette offre au catalogue</button>
+                        <button type="submit" class="btn-submit" style="margin-top:0;">+ Ajouter cette offre pour tous les utilisateurs</button>
                     </div>
                 </form>
 
@@ -1080,10 +1089,10 @@
 
             <!-- ONGLET 4 : COMMANDES & COMPTES -->
             <div id="admin-panel-records" class="hidden">
-                <h3 style="font-size:0.95rem;font-weight:700;margin-bottom:10px;color:#38bdf8;">Dernières commandes validées</h3>
+                <h3 style="font-size:0.95rem;font-weight:700;margin-bottom:10px;color:#38bdf8;">Dernières commandes validées (Tous appareils)</h3>
                 <div id="admin-orders-list" style="margin-bottom:22px;"></div>
 
-                <h3 style="font-size:0.95rem;font-weight:700;margin-bottom:10px;color:#34d399;">Comptes clients enregistrés</h3>
+                <h3 style="font-size:0.95rem;font-weight:700;margin-bottom:10px;color:#34d399;">Comptes enregistrés dans le Cloud</h3>
                 <div id="admin-users-list"></div>
             </div>
         </div>
@@ -1092,73 +1101,88 @@
     <div id="toast-container" class="toast-container"></div>
 
     <!-- ======================================================================
-         FIREBASE CLOUD SYNC + REPLI LOCALSTORAGE & SÉCURITÉ ADMIN STRICTE
+         SYNCHRONISATION FIREBASE FIRESTORE TEMPS RÉEL (COLLECTIONS PARTAGÉES)
          ====================================================================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import {
+            getFirestore,
+            doc,
+            setDoc,
+            updateDoc,
+            deleteDoc,
+            collection,
+            onSnapshot
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // Constantes Administrateur
+        // ====================================================================
+        // CONFIGURATION & CONSTANTES
+        // ====================================================================
         const ADMIN_EMAIL = "eneko640@outlook.fr";
         const ADMIN_PASS = "Eneko@64K";
-        const STORAGE_KEY = "puffzone64_secure_db_v4";
-        const SESSION_KEY = "puffzone64_active_session_v4";
+        const LOCAL_CACHE_KEY = "puffzone64_cloud_fallback_v5";
+        const SESSION_KEY = "puffzone64_active_session_v5";
+        const appId = typeof __app_id !== "undefined" ? __app_id : "puffzone-64-store";
 
-        const DEFAULT_STATE = {
-            users: [
-                {
-                    email: ADMIN_EMAIL,
-                    password: ADMIN_PASS,
-                    isAdmin: true,
-                    verified: true,
-                    createdAt: "Compte Administrateur"
-                }
-            ],
-            products: [
-                {
-                    id: "puff-1",
-                    name: "RandM Tornado 15000 — Myrtille Framboise",
-                    desc: "15 000 bouffées • Saveur fruits des bois glacés • Batterie rechargeable USB-C",
-                    price: 15.00,
-                    stock: 12,
-                    image: "https://placehold.co/600x400/0f172a/38bdf8?text=Tornado+15K+Myrtille"
-                },
-                {
-                    id: "puff-2",
-                    name: "JNR Falcon 16000 — Pastèque Glacée",
-                    desc: "16 000 bouffées • Fraîcheur intense pastèque • Double Mesh Coil",
-                    price: 16.00,
-                    stock: 8,
-                    image: "https://placehold.co/600x400/0f172a/f43f5e?text=Falcon+16K+Pasteque"
-                },
-                {
-                    id: "puff-3",
-                    name: "Hayati Pro Ultra 15000 — Mangue Pêche",
-                    desc: "15 000 bouffées • Double réservoir tropical • Rendu aromatique intense",
-                    price: 15.50,
-                    stock: 5,
-                    image: "https://placehold.co/600x400/0f172a/818cf8?text=Hayati+15K+Mangue"
-                }
-            ],
-            locations: [
-                "Louhossoa (Centre / Place du Fronton)",
-                "Cambo-les-Bains (Centre-ville)",
-                "Hasparren (Place des Tilleuls)",
-                "Bayonne (Gare / Centre)",
-                "Biarritz (Halles)"
-            ],
-            orders: []
+        const DEFAULT_PRODUCTS = [
+            {
+                id: "puff-1",
+                name: "RandM Tornado 15000 — Myrtille Framboise",
+                desc: "15 000 bouffées • Saveur fruits des bois glacés • Batterie rechargeable USB-C",
+                price: 15.00,
+                stock: 12,
+                image: "https://placehold.co/600x400/0f172a/38bdf8?text=Tornado+15K+Myrtille"
+            },
+            {
+                id: "puff-2",
+                name: "JNR Falcon 16000 — Pastèque Glacée",
+                desc: "16 000 bouffées • Fraîcheur intense pastèque • Double Mesh Coil",
+                price: 16.00,
+                stock: 8,
+                image: "https://placehold.co/600x400/0f172a/f43f5e?text=Falcon+16K+Pasteque"
+            },
+            {
+                id: "puff-3",
+                name: "Hayati Pro Ultra 15000 — Mangue Pêche",
+                desc: "15 000 bouffées • Double réservoir tropical • Rendu aromatique intense",
+                price: 15.50,
+                stock: 5,
+                image: "https://placehold.co/600x400/0f172a/818cf8?text=Hayati+15K+Mangue"
+            }
+        ];
+
+        const DEFAULT_LOCATIONS = [
+            { id: "loc-1", name: "Louhossoa (Centre / Place du Fronton)" },
+            { id: "loc-2", name: "Cambo-les-Bains (Centre-ville)" },
+            { id: "loc-3", name: "Hasparren (Place des Tilleuls)" },
+            { id: "loc-4", name: "Bayonne (Gare / Centre)" },
+            { id: "loc-5", name: "Biarritz (Halles)" }
+        ];
+
+        const DEFAULT_ADMIN_USER = {
+            id: encodeEmailId(ADMIN_EMAIL),
+            email: ADMIN_EMAIL,
+            password: ADMIN_PASS,
+            isAdmin: true,
+            verified: true,
+            createdAt: "Compte Administrateur"
         };
 
-        let appState = loadLocalState();
+        // État global réactif partagé entre tous les utilisateurs
+        let appState = loadLocalCache();
         let currentUser = loadSession();
         let cart = [];
         let db = null;
-        let firebaseReady = false;
-        const appId = typeof __app_id !== "undefined" ? __app_id : "puffzone-64-store";
+        let authUser = null;
+        let isCloudOnline = false;
 
-        // Fonction stricte de vérification des droits Administrateur
+        // Encode un email en identifiant de document Firestore sûr
+        function encodeEmailId(email) {
+            return email.toLowerCase().trim().replace(/[^a-z0-9]/g, "_");
+        }
+
+        // Vérification stricte des privilèges Administrateur
         function isAuthenticatedAdmin() {
             return Boolean(
                 currentUser &&
@@ -1169,100 +1193,202 @@
             );
         }
 
-        // Initialisation optionnelle de Firebase (si disponible dans l'environnement)
-        async function initCloudStorage() {
+        function setSyncIndicator(status, text) {
+            const badge = document.getElementById("sync-status-badge");
+            if (!badge) return;
+            badge.className = "sync-badge " + status;
+            badge.textContent = text;
+        }
+
+        // ====================================================================
+        // INITIALISATION FIREBASE FIRESTORE & ÉCOUTE EN TEMPS RÉEL (onSnapshot)
+        // ====================================================================
+        async function initFirebaseRealtime() {
             try {
-                if (typeof __firebase_config === "undefined") return;
+                if (typeof __firebase_config === "undefined") {
+                    setSyncIndicator("offline", "Mode Local");
+                    return;
+                }
+
                 const firebaseConfig = JSON.parse(__firebase_config);
                 const app = initializeApp(firebaseConfig);
                 const auth = getAuth(app);
                 db = getFirestore(app);
 
+                // Authentification obligatoire avant toute requête Firestore
                 if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    authUser = cred.user;
                 } else {
-                    await signInAnonymously(auth);
+                    const cred = await signInAnonymously(auth);
+                    authUser = cred.user;
                 }
 
-                if (!auth.currentUser) return;
-                firebaseReady = true;
+                if (!authUser) {
+                    setSyncIndicator("offline", "Mode Local");
+                    return;
+                }
 
-                const stateDocRef = doc(db, "artifacts", appId, "public", "data", "store_state", "main");
-                onSnapshot(stateDocRef, (snap) => {
-                    if (snap.exists()) {
-                        const cloudData = snap.data();
-                        appState = normalizeState(cloudData);
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-                        if (currentUser) {
-                            currentUser = appState.users.find(u => u.email.toLowerCase() === currentUser.email.toLowerCase() && u.verified) || null;
+                isCloudOnline = true;
+                setSyncIndicator("", "Synchronisé Cloud ✓");
+
+                // Références des collections publiques partagées (/artifacts/{appId}/public/data/...)
+                const metaDocRef = doc(db, "artifacts", appId, "public", "data", "store_meta", "config");
+                const productsCol = collection(db, "artifacts", appId, "public", "data", "products");
+                const locationsCol = collection(db, "artifacts", appId, "public", "data", "locations");
+                const usersCol = collection(db, "artifacts", appId, "public", "data", "users");
+                const ordersCol = collection(db, "artifacts", appId, "public", "data", "orders");
+
+                // Initialisation initiale des données si la base cloud est vierge
+                let initialSeedChecked = false;
+                onSnapshot(metaDocRef, async (metaSnap) => {
+                    if (!metaSnap.exists() && !initialSeedChecked) {
+                        initialSeedChecked = true;
+                        setSyncIndicator("syncing", "Initialisation Cloud...");
+                        await setDoc(doc(usersCol, DEFAULT_ADMIN_USER.id), DEFAULT_ADMIN_USER);
+                        for (const p of DEFAULT_PRODUCTS) {
+                            await setDoc(doc(productsCol, p.id), p);
                         }
-                        refreshUI();
-                        if (isAuthenticatedAdmin() && document.getElementById("admin-modal").classList.contains("open")) {
-                            renderAdminAll();
+                        for (const l of DEFAULT_LOCATIONS) {
+                            await setDoc(doc(locationsCol, l.id), l);
                         }
-                    } else {
-                        setDoc(stateDocRef, appState).catch(() => {});
+                        await setDoc(metaDocRef, { initialized: true, updatedAt: Date.now() });
+                        setSyncIndicator("", "Synchronisé Cloud ✓");
                     }
-                }, () => {});
-            } catch (e) {
-                firebaseReady = false;
-            }
-        }
-
-        function normalizeState(rawObj) {
-            const parsed = rawObj || {};
-            if (!Array.isArray(parsed.users)) parsed.users = [];
-            const adminIdx = parsed.users.findIndex(u => u.email && u.email.toLowerCase() === ADMIN_EMAIL);
-            if (adminIdx === -1) {
-                parsed.users.unshift({
-                    email: ADMIN_EMAIL,
-                    password: ADMIN_PASS,
-                    isAdmin: true,
-                    verified: true,
-                    createdAt: "Compte Administrateur"
+                }, (err) => {
+                    console.error("Erreur meta snapshot:", err);
                 });
-            } else {
-                parsed.users[adminIdx].email = ADMIN_EMAIL;
-                parsed.users[adminIdx].password = ADMIN_PASS;
-                parsed.users[adminIdx].isAdmin = true;
-                parsed.users[adminIdx].verified = true;
-            }
-            if (!Array.isArray(parsed.products)) parsed.products = DEFAULT_STATE.products;
-            if (!Array.isArray(parsed.locations)) parsed.locations = DEFAULT_STATE.locations;
-            if (!Array.isArray(parsed.orders)) parsed.orders = [];
-            return parsed;
-        }
 
-        function loadLocalState() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STATE));
-                    return JSON.parse(JSON.stringify(DEFAULT_STATE));
-                }
-                return normalizeState(JSON.parse(raw));
-            } catch (e) {
-                return JSON.parse(JSON.stringify(DEFAULT_STATE));
-            }
-        }
-
-        async function saveState() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-                if (firebaseReady && db) {
-                    const stateDocRef = doc(db, "artifacts", appId, "public", "data", "store_state", "main");
-                    await setDoc(stateDocRef, appState);
-                }
-                if (isAuthenticatedAdmin()) {
-                    const badge = document.getElementById("save-status-badge");
-                    if (badge) {
-                        badge.textContent = "Sauvegardé ✓";
-                        badge.classList.add("visible");
+                // 1. Écoute en temps réel des OFFRES & STOCKS
+                onSnapshot(productsCol, (snapshot) => {
+                    const items = [];
+                    snapshot.forEach(d => items.push({ id: d.id, ...d.data() }));
+                    // Tri en mémoire du plus récent au plus ancien
+                    items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                    if (items.length > 0 || initialSeedChecked) {
+                        appState.products = items;
+                        saveLocalCache();
+                        refreshAllViews();
                     }
-                }
-            } catch (e) {
-                showToast("Erreur lors de la sauvegarde.", "error");
+                }, (err) => {
+                    console.error("Erreur produits snapshot:", err);
+                });
+
+                // 2. Écoute en temps réel des LIEUX DE RETRAIT
+                onSnapshot(locationsCol, (snapshot) => {
+                    const items = [];
+                    snapshot.forEach(d => items.push({ id: d.id, ...d.data() }));
+                    items.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+                    if (items.length > 0 || initialSeedChecked) {
+                        appState.locations = items;
+                        saveLocalCache();
+                        refreshAllViews();
+                    }
+                }, (err) => {
+                    console.error("Erreur lieux snapshot:", err);
+                });
+
+                // 3. Écoute en temps réel des COMPTES UTILISATEURS & DEMANDES DE VÉRIFICATION
+                onSnapshot(usersCol, (snapshot) => {
+                    const items = [];
+                    snapshot.forEach(d => items.push({ id: d.id, ...d.data() }));
+
+                    // Garantit la présence permanente du compte administrateur
+                    const adminIdx = items.findIndex(u => u.email && u.email.toLowerCase() === ADMIN_EMAIL);
+                    if (adminIdx === -1) {
+                        items.unshift(DEFAULT_ADMIN_USER);
+                        setDoc(doc(usersCol, DEFAULT_ADMIN_USER.id), DEFAULT_ADMIN_USER).catch(() => {});
+                    } else {
+                        items[adminIdx].email = ADMIN_EMAIL;
+                        items[adminIdx].password = ADMIN_PASS;
+                        items[adminIdx].isAdmin = true;
+                        items[adminIdx].verified = true;
+                    }
+
+                    appState.users = items;
+                    saveLocalCache();
+
+                    // Met à jour la session active si le compte vient d'être activé à distance par l'admin
+                    if (currentUser) {
+                        const refreshedUser = appState.users.find(
+                            u => u.email.toLowerCase() === currentUser.email.toLowerCase() && u.verified
+                        );
+                        if (refreshedUser) {
+                            saveSession(refreshedUser);
+                        } else {
+                            saveSession(null);
+                        }
+                    }
+                    refreshAllViews();
+                }, (err) => {
+                    console.error("Erreur utilisateurs snapshot:", err);
+                });
+
+                // 4. Écoute en temps réel des COMMANDES
+                onSnapshot(ordersCol, (snapshot) => {
+                    const items = [];
+                    snapshot.forEach(d => items.push({ id: d.id, ...d.data() }));
+                    items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                    appState.orders = items;
+                    saveLocalCache();
+                    refreshAllViews();
+                }, (err) => {
+                    console.error("Erreur commandes snapshot:", err);
+                });
+
+            } catch (error) {
+                console.error("Erreur connexion Firebase:", error);
+                isCloudOnline = false;
+                setSyncIndicator("offline", "Mode Local");
             }
+        }
+
+        function refreshAllViews() {
+            refreshUI();
+            if (isAuthenticatedAdmin() && document.getElementById("admin-modal").classList.contains("open")) {
+                renderAdminAll();
+            }
+            if (document.getElementById("cart-modal").classList.contains("open")) {
+                renderCartModal();
+            }
+        }
+
+        // ====================================================================
+        // REPLI LOCAL & GESTION DE SESSION
+        // ====================================================================
+        function loadLocalCache() {
+            try {
+                const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+                if (!raw) {
+                    const initial = {
+                        users: [DEFAULT_ADMIN_USER],
+                        products: DEFAULT_PRODUCTS,
+                        locations: DEFAULT_LOCATIONS,
+                        orders: []
+                    };
+                    localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(initial));
+                    return initial;
+                }
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed.users) || parsed.users.length === 0) parsed.users = [DEFAULT_ADMIN_USER];
+                if (!Array.isArray(parsed.products)) parsed.products = DEFAULT_PRODUCTS;
+                if (!Array.isArray(parsed.locations)) parsed.locations = DEFAULT_LOCATIONS;
+                if (!Array.isArray(parsed.orders)) parsed.orders = [];
+                return parsed;
+            } catch (e) {
+                return {
+                    users: [DEFAULT_ADMIN_USER],
+                    products: DEFAULT_PRODUCTS,
+                    locations: DEFAULT_LOCATIONS,
+                    orders: []
+                };
+            }
+        }
+
+        function saveLocalCache() {
+            try {
+                localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(appState));
+            } catch (e) {}
         }
 
         function loadSession() {
@@ -1419,11 +1545,13 @@
                 return;
             }
 
-            // Génération secrète du code à 6 chiffres (jamais visible par le client)
+            // Génération secrète du code à 6 chiffres (jamais affiché au client)
             const generatedCode = Math.floor(100000 + Math.random() * 900000).toString();
             const nowStr = new Date().toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+            const docId = encodeEmailId(email);
 
             const newAccount = {
+                id: docId,
                 email: email,
                 password: password,
                 isAdmin: false,
@@ -1431,28 +1559,35 @@
                 verificationCode: generatedCode,
                 adminMessage: `${email} a besoin d'un code de vérification`,
                 codeSentByAdmin: false,
-                createdAt: nowStr
+                createdAt: nowStr,
+                createdAtMs: Date.now()
             };
 
-            if (existing) {
-                Object.assign(existing, newAccount);
-            } else {
-                appState.users.push(newAccount);
+            try {
+                if (isCloudOnline && db && authUser) {
+                    setSyncIndicator("syncing", "Envoi Cloud...");
+                    await setDoc(doc(db, "artifacts", appId, "public", "data", "users", docId), newAccount);
+                    setSyncIndicator("", "Synchronisé Cloud ✓");
+                } else {
+                    if (existing) Object.assign(existing, newAccount);
+                    else appState.users.push(newAccount);
+                    saveLocalCache();
+                    refreshAllViews();
+                }
+
+                document.getElementById("verify-email").value = email;
+                document.getElementById("verify-quote-email").textContent = email;
+
+                const mailSubject = encodeURIComponent("Demande de code de vérification PuffZone 64");
+                const mailBody = encodeURIComponent(`${email} a besoin d'un code de vérification`);
+                document.getElementById("client-mailto-admin").href = `mailto:${ADMIN_EMAIL}?subject=${mailSubject}&body=${mailBody}`;
+
+                e.target.reset();
+                showToast(`Demande transmise dans le cloud à ${ADMIN_EMAIL} !`, "success");
+                switchAuthView("verify");
+            } catch (err) {
+                showToast("Erreur lors de l'enregistrement du compte.", "error");
             }
-
-            await saveState();
-            refreshUI();
-
-            document.getElementById("verify-email").value = email;
-            document.getElementById("verify-quote-email").textContent = email;
-
-            const mailSubject = encodeURIComponent("Demande de code de vérification PuffZone 64");
-            const mailBody = encodeURIComponent(`${email} a besoin d'un code de vérification`);
-            document.getElementById("client-mailto-admin").href = `mailto:${ADMIN_EMAIL}?subject=${mailSubject}&body=${mailBody}`;
-
-            e.target.reset();
-            showToast(`Demande transmise à ${ADMIN_EMAIL} !`, "success");
-            switchAuthView("verify");
         }
 
         async function handleVerifyCode(e) {
@@ -1475,13 +1610,26 @@
                 return;
             }
 
-            user.verified = true;
-            delete user.verificationCode;
-            await saveState();
-            saveSession(user);
-            refreshUI();
-            closeAllModals();
-            showToast("Compte activé et sauvegardé ! Bienvenue sur PuffZone 64.", "success");
+            try {
+                const docId = user.id || encodeEmailId(email);
+                if (isCloudOnline && db && authUser) {
+                    setSyncIndicator("syncing", "Activation...");
+                    await updateDoc(doc(db, "artifacts", appId, "public", "data", "users", docId), {
+                        verified: true,
+                        verificationCode: ""
+                    });
+                    setSyncIndicator("", "Synchronisé Cloud ✓");
+                }
+                user.verified = true;
+                delete user.verificationCode;
+                saveLocalCache();
+                saveSession(user);
+                refreshAllViews();
+                closeAllModals();
+                showToast("Compte activé ! Bienvenue sur PuffZone 64.", "success");
+            } catch (err) {
+                showToast("Erreur lors de l'activation du compte.", "error");
+            }
         }
 
         function handleLogin(e) {
@@ -1504,7 +1652,7 @@
             }
 
             saveSession(user);
-            refreshUI();
+            refreshAllViews();
             closeAllModals();
 
             if (isAuthenticatedAdmin()) {
@@ -1518,7 +1666,7 @@
         function handleLogout() {
             saveSession(null);
             closeAllModals();
-            refreshUI();
+            refreshAllViews();
             showToast("Vous êtes déconnecté.", "info");
         }
 
@@ -1532,7 +1680,7 @@
         }
 
         // ====================================================================
-        // ESPACE ADMINISTRATEUR (PROTÉGÉ PAR isAuthenticatedAdmin())
+        // ESPACE ADMINISTRATEUR (SYNCHRONISÉ POUR TOUS LES UTILISATEURS)
         // ====================================================================
         function openAdminModal() {
             if (!isAuthenticatedAdmin()) {
@@ -1567,9 +1715,15 @@
         async function markCodeAsSent(email) {
             if (!isAuthenticatedAdmin()) return;
             const u = appState.users.find(x => x.email.toLowerCase() === email.toLowerCase());
-            if (u) {
+            if (!u) return;
+            const docId = u.id || encodeEmailId(email);
+            if (isCloudOnline && db && authUser) {
+                await updateDoc(doc(db, "artifacts", appId, "public", "data", "users", docId), {
+                    codeSentByAdmin: true
+                }).catch(() => {});
+            } else {
                 u.codeSentByAdmin = true;
-                await saveState();
+                saveLocalCache();
                 renderAdminAll();
             }
         }
@@ -1578,12 +1732,25 @@
             if (!isAuthenticatedAdmin()) return;
             const u = appState.users.find(x => x.email.toLowerCase() === email.toLowerCase());
             if (!u) return;
-            u.verified = true;
-            delete u.verificationCode;
-            await saveState();
-            refreshUI();
-            renderAdminAll();
-            showToast(`Le compte ${email} a été activé et sauvegardé !`, "success");
+            const docId = u.id || encodeEmailId(email);
+            try {
+                if (isCloudOnline && db && authUser) {
+                    setSyncIndicator("syncing", "Activation Cloud...");
+                    await updateDoc(doc(db, "artifacts", appId, "public", "data", "users", docId), {
+                        verified: true,
+                        verificationCode: ""
+                    });
+                    setSyncIndicator("", "Synchronisé Cloud ✓");
+                } else {
+                    u.verified = true;
+                    delete u.verificationCode;
+                    saveLocalCache();
+                    refreshAllViews();
+                }
+                showToast(`Le compte ${email} est activé pour tous les appareils !`, "success");
+            } catch (e) {
+                showToast("Erreur lors de l'activation.", "error");
+            }
         }
 
         function compressImageFile(file) {
@@ -1593,13 +1760,13 @@
                     const img = new Image();
                     img.onload = function() {
                         const canvas = document.createElement("canvas");
-                        const maxW = 520;
+                        const maxW = 480;
                         const scale = Math.min(1, maxW / img.width);
                         canvas.width = img.width * scale;
                         canvas.height = img.height * scale;
                         const ctx = canvas.getContext("2d");
                         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                        resolve(canvas.toDataURL("image/jpeg", 0.78));
+                        resolve(canvas.toDataURL("image/jpeg", 0.72));
                     };
                     img.onerror = () => resolve(ev.target.result);
                     img.src = ev.target.result;
@@ -1626,69 +1793,131 @@
                 imageData = urlInput;
             }
 
-            appState.products.unshift({
+            const newProd = {
                 id: "puff-" + Date.now(),
                 name,
                 desc,
                 price: isNaN(price) ? 15 : price,
                 stock: isNaN(stock) ? 1 : stock,
-                image: imageData
-            });
+                image: imageData,
+                createdAtMs: Date.now()
+            };
 
-            await saveState();
-            e.target.reset();
-            refreshUI();
-            renderAdminAll();
-            showToast(`Offre "${name}" ajoutée et sauvegardée !`, "success");
+            try {
+                if (isCloudOnline && db && authUser) {
+                    setSyncIndicator("syncing", "Publication Cloud...");
+                    await setDoc(doc(db, "artifacts", appId, "public", "data", "products", newProd.id), newProd);
+                    setSyncIndicator("", "Synchronisé Cloud ✓");
+                } else {
+                    appState.products.unshift(newProd);
+                    saveLocalCache();
+                    refreshAllViews();
+                }
+                e.target.reset();
+                showToast(`Offre "${name}" publiée pour tous les utilisateurs !`, "success");
+            } catch (err) {
+                showToast("Erreur lors de l'ajout du produit.", "error");
+            }
         }
 
         async function handleAdminStockChange(productId, delta) {
             if (!isAuthenticatedAdmin()) return;
             const prod = appState.products.find(p => p.id === productId);
             if (!prod) return;
-            prod.stock = Math.max(0, prod.stock + delta);
-            await saveState();
-            refreshUI();
-            renderAdminAll();
-            showToast(`Stock mis à jour : ${prod.name} (${prod.stock} restants)`, "info");
+            const nextStock = Math.max(0, prod.stock + delta);
+
+            try {
+                if (isCloudOnline && db && authUser) {
+                    setSyncIndicator("syncing", "Maj Stock...");
+                    await updateDoc(doc(db, "artifacts", appId, "public", "data", "products", productId), {
+                        stock: nextStock
+                    });
+                    setSyncIndicator("", "Synchronisé Cloud ✓");
+                } else {
+                    prod.stock = nextStock;
+                    saveLocalCache();
+                    refreshAllViews();
+                }
+                showToast(`Stock partagé mis à jour : ${prod.name} (${nextStock})`, "info");
+            } catch (err) {
+                showToast("Erreur mise à jour du stock.", "error");
+            }
         }
 
         async function handleAdminDeleteProduct(productId) {
             if (!isAuthenticatedAdmin()) return;
-            appState.products = appState.products.filter(p => p.id !== productId);
-            await saveState();
-            refreshUI();
-            renderAdminAll();
-            showToast("Offre supprimée et sauvegardée.", "info");
+            try {
+                if (isCloudOnline && db && authUser) {
+                    setSyncIndicator("syncing", "Suppression...");
+                    await deleteDoc(doc(db, "artifacts", appId, "public", "data", "products", productId));
+                    setSyncIndicator("", "Synchronisé Cloud ✓");
+                } else {
+                    appState.products = appState.products.filter(p => p.id !== productId);
+                    saveLocalCache();
+                    refreshAllViews();
+                }
+                showToast("Offre supprimée pour tous les utilisateurs.", "info");
+            } catch (err) {
+                showToast("Erreur suppression produit.", "error");
+            }
         }
 
         async function handleAdminAddLocation(e) {
             e.preventDefault();
             if (!isAuthenticatedAdmin()) return;
             const input = document.getElementById("new-location-input");
-            const loc = input.value.trim();
-            if (!loc) return;
-            if (!appState.locations.includes(loc)) {
-                appState.locations.push(loc);
-                await saveState();
-                refreshUI();
-                renderAdminAll();
-                showToast(`Lieu "${loc}" ajouté et sauvegardé !`, "success");
+            const locName = input.value.trim();
+            if (!locName) return;
+
+            const alreadyExists = appState.locations.some(l => l.name.toLowerCase() === locName.toLowerCase());
+            if (alreadyExists) {
+                showToast("Ce lieu de retrait existe déjà.", "info");
+                return;
             }
-            input.value = "";
+
+            const newLoc = {
+                id: "loc-" + Date.now(),
+                name: locName,
+                createdAtMs: Date.now()
+            };
+
+            try {
+                if (isCloudOnline && db && authUser) {
+                    setSyncIndicator("syncing", "Ajout lieu...");
+                    await setDoc(doc(db, "artifacts", appId, "public", "data", "locations", newLoc.id), newLoc);
+                    setSyncIndicator("", "Synchronisé Cloud ✓");
+                } else {
+                    appState.locations.push(newLoc);
+                    saveLocalCache();
+                    refreshAllViews();
+                }
+                input.value = "";
+                showToast(`Lieu "${locName}" ajouté pour tous les utilisateurs !`, "success");
+            } catch (err) {
+                showToast("Erreur lors de l'ajout du lieu.", "error");
+            }
         }
 
-        async function handleAdminDeleteLocation(index) {
+        async function handleAdminDeleteLocation(locId) {
             if (!isAuthenticatedAdmin()) return;
-            const removed = appState.locations.splice(index, 1);
-            await saveState();
-            refreshUI();
-            renderAdminAll();
-            showToast(`Lieu "${removed[0]}" retiré.`, "info");
+            try {
+                if (isCloudOnline && db && authUser) {
+                    setSyncIndicator("syncing", "Suppression lieu...");
+                    await deleteDoc(doc(db, "artifacts", appId, "public", "data", "locations", locId));
+                    setSyncIndicator("", "Synchronisé Cloud ✓");
+                } else {
+                    appState.locations = appState.locations.filter(l => l.id !== locId);
+                    saveLocalCache();
+                    refreshAllViews();
+                }
+                showToast("Lieu de retrait supprimé pour tous les utilisateurs.", "info");
+            } catch (err) {
+                showToast("Erreur lors de la suppression du lieu.", "error");
+            }
         }
 
         // ====================================================================
-        // PANIER & DÉDUCTION AUTOMATIQUE DU STOCK À L'ACHAT
+        // PANIER & DÉDUCTION AUTOMATIQUE DU STOCK EN TEMPS RÉEL
         // ====================================================================
         function addToCart(productId) {
             const prod = appState.products.find(p => p.id === productId);
@@ -1753,7 +1982,7 @@
                     <div class="cart-row">
                         <div style="flex:1;">
                             <div style="font-weight:700;font-size:0.9rem;">${prod.name}</div>
-                            <div style="font-size:0.78rem;color:#38bdf8;">${prod.price.toFixed(2)} € / unité</div>
+                            <div style="font-size:0.78rem;color:#38bdf8;">${Number(prod.price).toFixed(2)} € / unité</div>
                         </div>
                         <div class="qty-controls">
                             <button type="button" onclick="changeCartQty('${prod.id}', -1)" style="font-weight:800;padding:2px 6px;">−</button>
@@ -1766,7 +1995,7 @@
 
             const locSelect = document.getElementById("cart-pickup-select");
             locSelect.innerHTML = appState.locations.length > 0
-                ? appState.locations.map(l => `<option value="${l}">${l}</option>`).join("")
+                ? appState.locations.map(l => `<option value="${l.name}">${l.name}</option>`).join("")
                 : `<option value="À définir avec l'admin">À définir avec l'admin</option>`;
 
             document.getElementById("cart-total-price").textContent = `${total.toFixed(2)} €`;
@@ -1792,25 +2021,50 @@
                     showToast(`Stock insuffisant pour ${prod ? prod.name : "un produit"}.`, "error");
                     return;
                 }
-                prod.stock -= item.qty;
                 total += prod.price * item.qty;
                 orderSummary.push(`${item.qty}x ${prod.name}`);
             }
 
-            appState.orders.unshift({
-                id: "CMD-" + Math.floor(1000 + Math.random() * 9000),
+            const newOrder = {
+                id: "CMD-" + Date.now(),
                 customerEmail: currentUser.email,
                 items: orderSummary.join(", "),
                 pickupLocation,
                 total: total.toFixed(2),
-                date: new Date().toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })
-            });
+                date: new Date().toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }),
+                createdAtMs: Date.now()
+            };
 
-            cart = [];
-            await saveState();
-            refreshUI();
-            closeAllModals();
-            showToast(`Réservation confirmée (${pickupLocation}) ! Le stock a été mis à jour.`, "success");
+            try {
+                if (isCloudOnline && db && authUser) {
+                    setSyncIndicator("syncing", "Validation achat...");
+                    // Déduction du stock (-1 par unité achetée) dans le cloud partagé
+                    for (const item of cart) {
+                        const prod = appState.products.find(p => p.id === item.productId);
+                        const nextStock = Math.max(0, prod.stock - item.qty);
+                        await updateDoc(doc(db, "artifacts", appId, "public", "data", "products", prod.id), {
+                            stock: nextStock
+                        });
+                    }
+                    await setDoc(doc(db, "artifacts", appId, "public", "data", "orders", newOrder.id), newOrder);
+                    setSyncIndicator("", "Synchronisé Cloud ✓");
+                } else {
+                    for (const item of cart) {
+                        const prod = appState.products.find(p => p.id === item.productId);
+                        prod.stock = Math.max(0, prod.stock - item.qty);
+                    }
+                    appState.orders.unshift(newOrder);
+                    saveLocalCache();
+                    refreshAllViews();
+                }
+
+                cart = [];
+                updateCartBadge();
+                closeAllModals();
+                showToast(`Réservation confirmée (${pickupLocation}) ! Le stock a été déduit pour tous.`, "success");
+            } catch (err) {
+                showToast("Erreur lors de la confirmation de commande.", "error");
+            }
         }
 
         // ====================================================================
@@ -1839,7 +2093,7 @@
                 let stockText = `${prod.stock} en stock`;
                 if (prod.stock === 0) {
                     stockClass = "stock-out";
-                    stockText = "Rupture de stock";
+                    stockText = "Rupture";
                 } else if (prod.stock <= 3) {
                     stockClass = "stock-low";
                     stockText = `Plus que ${prod.stock} !`;
@@ -1910,7 +2164,7 @@
                                         ✉️ Envoyer à ${u.email}
                                     </a>
                                     <button type="button" class="btn-sm btn-green" onclick="adminActivateUser('${u.email}')">
-                                        ✓ Activer directement
+                                        ✓ Activer le compte
                                     </button>
                                 </div>
                             </div>
@@ -1926,12 +2180,12 @@
                         <img src="${p.image}" alt="${p.name}" style="width:48px;height:48px;border-radius:10px;object-fit:cover;flex-shrink:0;">
                         <div>
                             <div style="font-weight:700;font-size:0.9rem;">${p.name}</div>
-                            <div style="font-size:0.78rem;color:#38bdf8;">${Number(p.price).toFixed(2)} € • Stock : <strong>${p.stock}</strong></div>
+                            <div style="font-size:0.78rem;color:#38bdf8;">${Number(p.price).toFixed(2)} € • Stock partagé : <strong>${p.stock}</strong></div>
                         </div>
                     </div>
                     <div class="action-row">
-                        <button type="button" class="btn-sm btn-dark" onclick="handleAdminStockChange('${p.id}', -1)">− 1 Stock</button>
-                        <button type="button" class="btn-sm btn-cyan" onclick="handleAdminStockChange('${p.id}', 1)">+ 1 Stock</button>
+                        <button type="button" class="btn-sm btn-dark" onclick="handleAdminStockChange('${p.id}', -1)">− 1</button>
+                        <button type="button" class="btn-sm btn-cyan" onclick="handleAdminStockChange('${p.id}', 1)">+ 1</button>
                         <button type="button" class="btn-sm btn-red" onclick="handleAdminDeleteProduct('${p.id}')">Supprimer</button>
                     </div>
                 </div>
@@ -1940,10 +2194,10 @@
             const locList = document.getElementById("admin-locations-list");
             locList.innerHTML = appState.locations.length === 0
                 ? `<div style="color:#94a3b8;font-size:0.85rem;">Aucun lieu de retrait enregistré.</div>`
-                : appState.locations.map((loc, idx) => `
+                : appState.locations.map(loc => `
                     <div class="admin-list-row">
-                        <span style="font-weight:600;font-size:0.88rem;">📍 ${loc}</span>
-                        <button type="button" class="btn-sm btn-red" onclick="handleAdminDeleteLocation(${idx})">Retirer</button>
+                        <span style="font-weight:600;font-size:0.88rem;">📍 ${loc.name}</span>
+                        <button type="button" class="btn-sm btn-red" onclick="handleAdminDeleteLocation('${loc.id}')">Retirer</button>
                     </div>
                 `).join("");
 
@@ -1975,7 +2229,6 @@
 
         function refreshUI() {
             const adminBtn = document.getElementById("header-admin-btn");
-            const saveBadge = document.getElementById("save-status-badge");
             const pendingCount = appState.users.filter(u => !u.verified).length;
             const headerInboxBadge = document.getElementById("header-inbox-badge");
             const tabInboxCount = document.getElementById("tab-inbox-count");
@@ -1983,7 +2236,6 @@
             // AFFICHAGE STRICTEMENT RÉSERVÉ À L'ADMINISTRATEUR AUTHENTIFIÉ
             if (isAuthenticatedAdmin()) {
                 adminBtn.classList.add("admin-authenticated");
-                saveBadge.classList.add("visible");
                 if (pendingCount > 0) {
                     headerInboxBadge.textContent = pendingCount;
                     headerInboxBadge.classList.remove("hidden");
@@ -1993,7 +2245,6 @@
                 tabInboxCount.textContent = pendingCount;
             } else {
                 adminBtn.classList.remove("admin-authenticated");
-                saveBadge.classList.remove("visible");
                 headerInboxBadge.classList.add("hidden");
             }
 
@@ -2013,13 +2264,13 @@
             }
 
             const heroLocs = document.getElementById("hero-locations-list");
-            heroLocs.innerHTML = appState.locations.map(l => `<span class="pickup-pill">📍 ${l}</span>`).join("");
+            heroLocs.innerHTML = appState.locations.map(l => `<span class="pickup-pill">📍 ${l.name}</span>`).join("");
 
             updateCartBadge();
             renderProducts();
         }
 
-        // Exposition globale des handlers HTML
+        // Exposition globale des fonctions pour les événements HTML
         Object.assign(window, {
             closeAllModals,
             closeModal,
@@ -2049,8 +2300,8 @@
         });
 
         window.addEventListener("DOMContentLoaded", () => {
-            refreshUI();
-            initCloudStorage();
+            refreshAllViews();
+            initFirebaseRealtime();
         });
     </script>
 </body>
